@@ -253,6 +253,28 @@ def long_listing(record, stream, color=False):
             f"{modified} UTC {name}")
 
 
+def stat_listing(path, record, stream):
+    mode = record["mode"]
+    permissions = (mode & 0o777) | ((mode & (1 << 9)) and stat.S_ISVTX) | \
+        ((mode & (1 << 10)) and stat.S_ISUID) | ((mode & (1 << 11)) and stat.S_ISGID)
+    kind = "directory" if mode & MODE_DIR else "symbolic link" if mode & (1 << 14) else "regular file"
+    def timestamp(value):
+        return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%d %H:%M:%S +0000")
+
+    return (f"       File: {display_name(path)}\n"
+            f"       Type: {kind}\n"
+            f"       Size: {stream.size} bytes\n"
+            f"        QID: {record['qid']}\n"
+            f"Permissions: {permissions:04o} ({mode_string(mode)})\n"
+            f"Plan 9 mode: {mode:#010x}\n"
+            f"      Owner: {display_name(record['uid'])}\n"
+            f"      Group: {display_name(record['gid'])}\n"
+            f" Data block: {stream.data_size} bytes\n"
+            f"   Accessed: {timestamp(record['atime'])}\n"
+            f"   Modified: {timestamp(record['mtime'])}\n"
+            f"    Changed: {timestamp(record['ctime'])}")
+
+
 def bodyfile_line(path, record, stream):
     raw_path = path.encode("utf-8", "surrogateescape")
     name = "".join(
@@ -986,6 +1008,7 @@ def main():
         command.add_argument("--output", help="create a new output file instead of writing to stdout")
     command = commands.add_parser("stat", help="show file metadata")
     command.add_argument("path")
+    command.add_argument("--json", action="store_true", help="emit complete metadata as JSON")
     command = commands.add_parser("extract", help="extract one file to a new output file")
     command.add_argument("path")
     command.add_argument("output")
@@ -1175,7 +1198,10 @@ def main():
             elif args.command in ("ls", "stat", "walk", "tree", "bodyfile", "extract", "cat", "hash"):
                 record, stream, meta = fs.resolve(args.path)
                 if args.command == "stat":
-                    print(json.dumps(fs.describe(args.path, record, stream), indent=2, ensure_ascii=True))
+                    if args.json:
+                        print(json.dumps(fs.describe(args.path, record, stream), indent=2, ensure_ascii=True))
+                    else:
+                        print(stat_listing(args.path, record, stream))
                 elif args.command == "ls":
                     children = (fs.children(stream, meta) if record["mode"] & MODE_DIR
                                 else [(record, stream, meta)])

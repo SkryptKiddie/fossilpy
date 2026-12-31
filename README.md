@@ -43,7 +43,7 @@ Paths below are Fossil paths, not host paths; most optional paths default to `/`
 | `ls` | `ls [PATH] [-l \| --json]` | List a directory or file in long format, or as JSON Lines. |
 | `walk` | `walk [PATH]` | Recursively list entries, including the starting path, as JSON Lines. |
 | `tree` | `tree [PATH] [--output FILE]` | Render a readable tree. |
-| `stat` | `stat PATH` | Show one entry's metadata and source stream as JSON. |
+| `stat` | `stat PATH [--json]` | Show one entry's metadata, or the complete metadata and source stream as JSON. |
 | `hash` | `hash PATH` | Calculate a file's SHA-256 digest. |
 | `cat` | `cat PATH` | Stream one file's contents to standard output. |
 | `extract` | `extract PATH OUTPUT` | Extract one file to a new host file. |
@@ -82,7 +82,7 @@ py -3 fossil.py Plan9-resolved-flat.vmdk --offset 104890368 deleted --text 'exam
 
 `scan` searches the entire image and reports structurally plausible headers;
 confirm each candidate with `info`. The offset defaults to zero. `walk` and
-`ls --json` emit one JSON record per line; `walk` includes its starting path. `stat`, `info`,
+`ls --json` emit one JSON record per line; `walk` includes its starting path. `stat --json`, `info`,
 and `label` emit JSON objects. `labels` can filter `all`, `free`, `allocated`,
 `closed`, or `bad`; allocated includes closed blocks. Label and block addresses
 are relative to the Fossil data area, while reported offsets are absolute byte
@@ -99,6 +99,13 @@ characters, or non-ASCII characters are JSON-quoted and escaped for display.
 For a file path, `ls` displays that file. Directory sizes are the lengths of
 their directory streams, not child counts. The displayed mode uses Unix-style
 type and permission bits; use `stat` to inspect the full stored Plan 9 mode.
+
+`stat PATH` displays a summary using Fossil's raw QID, named owner
+and group, stream data-block size, and UTC timestamps at one-second resolution.
+It omits fields not supplied by Fossil, including allocated block count, device
+number, link count, numeric owner/group IDs, and birth time. Change time is the
+entry change time, not creation time. `stat PATH --json` retains the full metadata
+and stream object for scripts, including entry indices and generations.
 
 Directory names end in `/`. On supported interactive terminals, directories are
 blue and executable files are green. Redirected output stays uncolored, as does
@@ -117,7 +124,7 @@ write a byte-preserving new host file instead.
 
 ## QID Lookup And Recovery
 
-QIDs are stored file identifiers, not physical block addresses. `stat PATH`
+QIDs are stored file identifiers, not physical block addresses. `stat PATH --json`
 reports the raw `qid`, entry index and generation. These QIDs are not normalized
 through QID-space mappings and can repeat across snapshots or filesystems;
 record the image, filesystem offset, path and snapshot context as well.
@@ -371,6 +378,16 @@ creation. `mactime` may display the zero creation-time placeholder as an
 unknown-date `b` event; it is not evidence of creation. Use `stat` or `walk` to
 see the original Plan 9 user and group names and the full mode flags. QIDs may
 not be unique across QID spaces or snapshots.
+
+| MACB | Fossil field | Meaning |
+| --- | --- | --- |
+| `m` | `mtime` | Stored modification time. |
+| `a` | `atime` | Stored access time. |
+| `c` | `ctime` | Stored directory-entry change time, not creation time. |
+| `b` | Not available | Birth/creation time is unknown; the bodyfile uses `0` as a placeholder. |
+
+Fossil timestamps are stored as Unix seconds; their presence does not establish
+that every access or change was recorded, or that the system clock was accurate.
 
 For bodyfile names, `%` and `|` are percent-escaped for `mactime`. Control and
 non-ASCII bytes are represented as `\xHH`, and original backslashes as `\\`,
