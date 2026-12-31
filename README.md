@@ -1,6 +1,8 @@
 ## Getting Started
 
 For a step-by-step introduction, see the [Basic Usage Guide](USAGE.md).
+For artifact locations and observations from the test image, see
+[Plan 9 Forensic Artifacts](FORENSIC-ARTIFACTS.md).
 
 fossil.py requires Python 3.9 or newer and uses only the standard library.
 It accepts a **raw disk or partition image**, including the raw flat extent of a
@@ -368,7 +370,7 @@ encoding. For example, after generating `filesystem.body` above:
 mactime -b filesystem.body -y
 ```
 
-Bodyfile fields map as follows: MD5 is `0` (not calculated); inode is the raw
+Bodyfile fields map as follows: MD5 is `0` (not calculated); Meta is the raw
 Fossil QID, not a Unix inode; mode contains the file/directory/link type and
 the corresponding Unix-style permission bits; UID and GID are `4294967295`
 (unknown placeholders, **not** Plan 9 owner/group IDs); size is the stream size;
